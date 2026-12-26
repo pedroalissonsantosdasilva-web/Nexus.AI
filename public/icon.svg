@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" fill="#050507" />
+  <defs>
+    <linearGradient id="nexusGlow" x1="120" y1="96" x2="392" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A78BFA" />
+      <stop offset="50%" stop-color="#7C3AED" />
+      <stop offset="100%" stop-color="#5B21B6" />
+    </linearGradient>
+    <linearGradient id="nexusCross" x1="140" y1="120" x2="380" y2="392" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C4B5FD" />
+      <stop offset="100%" stop-color="#6D28D9" />
+    </linearGradient>
+    <radialGradient id="ambient" cx="50%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#7C3AED" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#050507" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <circle cx="256" cy="256" r="220" fill="url(#ambient)" />
+  <rect x="44" y="44" width="424" height="424" rx="100" stroke="#7C3AED" stroke-opacity="0.24" stroke-width="2" />
+  <path d="M156 382V130L214 130L214 382H156Z" fill="url(#nexusGlow)" />
+  <path d="M298 382V130L356 130L356 382H298Z" fill="url(#nexusGlow)" />
+  <path d="M156 130H218L356 382H294L156 130Z" fill="url(#nexusCross)" />
+</svg>

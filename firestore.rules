@@ -1,0 +1,219 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidMode(mode) {
+      return mode is string && (mode == 'chat' || mode == 'smartsolve');
+    }
+
+    function isValidAttachmentMeta(meta) {
+      return meta is map &&
+        meta.keys().hasAll(['name', 'mimeType', 'width', 'height', 'sizeBytes']) &&
+        meta.keys().hasOnly(['name', 'mimeType', 'width', 'height', 'sizeBytes']) &&
+        meta.name is string && meta.name.size() >= 1 && meta.name.size() <= 120 &&
+        meta.mimeType is string && meta.mimeType.size() >= 1 && meta.mimeType.size() <= 40 &&
+        (meta.mimeType == 'image/jpeg' || meta.mimeType == 'image/png' || meta.mimeType == 'image/webp') &&
+        meta.width is int && meta.width >= 1 && meta.width <= 8000 &&
+        meta.height is int && meta.height >= 1 && meta.height <= 8000 &&
+        meta.sizeBytes is int && meta.sizeBytes >= 1 && meta.sizeBytes <= 5000000;
+    }
+
+    function isValidSmartSolveObject(ss) {
+      return ss is map &&
+        ss.keys().hasAll([
+          'titulo',
+          'entendimento',
+          'causas',
+          'possibilidades',
+          'solucoes',
+          'comparacao',
+          'recomendacao',
+          'planoExecucao'
+        ]) &&
+        ss.keys().hasOnly([
+          'titulo',
+          'entendimento',
+          'causas',
+          'possibilidades',
+          'solucoes',
+          'comparacao',
+          'recomendacao',
+          'planoExecucao'
+        ]) &&
+        ss.titulo is string && ss.titulo.size() >= 1 && ss.titulo.size() <= 200 &&
+        ss.entendimento is string && ss.entendimento.size() >= 1 && ss.entendimento.size() <= 4000 &&
+        ss.causas is list && ss.causas.size() >= 1 && ss.causas.size() <= 15 && ss.causas[0] is string &&
+        ss.possibilidades is list && ss.possibilidades.size() >= 1 && ss.possibilidades.size() <= 15 && ss.possibilidades[0] is string &&
+        ss.solucoes is list && ss.solucoes.size() >= 1 && ss.solucoes.size() <= 10 && ss.solucoes[0] is map &&
+        ss.comparacao is list && ss.comparacao.size() >= 1 && ss.comparacao.size() <= 10 && ss.comparacao[0] is map &&
+        ss.recomendacao is map &&
+        ss.recomendacao.keys().hasAll(['solucaoEscolhida', 'justificativa']) &&
+        ss.recomendacao.keys().hasOnly(['solucaoEscolhida', 'justificativa']) &&
+        ss.recomendacao.solucaoEscolhida is string && ss.recomendacao.solucaoEscolhida.size() >= 1 && ss.recomendacao.solucaoEscolhida.size() <= 400 &&
+        ss.recomendacao.justificativa is string && ss.recomendacao.justificativa.size() >= 1 && ss.recomendacao.justificativa.size() <= 3000 &&
+        ss.planoExecucao is list && ss.planoExecucao.size() >= 1 && ss.planoExecucao.size() <= 15 && ss.planoExecucao[0] is map;
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidConversation(data, userId) {
+      return data.ownerId is string &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        isValidMode(data.mode) &&
+        data.hasImages is bool &&
+        data.lastMessagePreview is string && data.lastMessagePreview.size() <= 180 &&
+        data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 5000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data, userId) {
+      return data.ownerId is string &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        data.role is string && (data.role == 'user' || data.role == 'assistant') &&
+        isValidMode(data.mode) &&
+        data.content is string && data.content.size() <= 12000 &&
+        data.hasSmartSolve is bool &&
+        (
+          (!data.hasSmartSolve && !('smartSolve' in data)) ||
+          (data.hasSmartSolve && ('smartSolve' in data) && isValidSmartSolveObject(data.smartSolve))
+        ) &&
+        (!('attachmentMeta' in data) || isValidAttachmentMeta(data.attachmentMeta)) &&
+        data.createdAt is timestamp;
+    }
+
+    // ---- User Conversations ----
+    match /users/{userId}/conversations/{conversationId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(conversationId);
+
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidId(conversationId) &&
+        incoming().keys().hasAll([
+          'ownerId',
+          'title',
+          'mode',
+          'hasImages',
+          'lastMessagePreview',
+          'messageCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'ownerId',
+          'title',
+          'mode',
+          'hasImages',
+          'lastMessagePreview',
+          'messageCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidConversation(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidId(conversationId) &&
+        isValidConversation(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'mode',
+          'hasImages',
+          'lastMessagePreview',
+          'messageCount',
+          'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidId(conversationId);
+
+      // ---- Messages Subcollection ----
+      match /messages/{messageId} {
+        allow get: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          exists(/databases/$(database)/documents/users/$(userId)/conversations/$(conversationId));
+
+        allow list: if isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          incoming().keys().hasAll([
+            'ownerId',
+            'role',
+            'mode',
+            'content',
+            'hasSmartSolve',
+            'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'ownerId',
+            'role',
+            'mode',
+            'content',
+            'hasSmartSolve',
+            'smartSolve',
+            'attachmentMeta',
+            'createdAt'
+          ]) &&
+          isValidMessage(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          getAfter(/databases/$(database)/documents/users/$(userId)/conversations/$(conversationId)).data.ownerId == request.auth.uid;
+
+        // Messages are immutable audit history once created
+        allow update: if false;
+
+        allow delete: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(conversationId) &&
+          isValidId(messageId);
+      }
+    }
+  }
+}

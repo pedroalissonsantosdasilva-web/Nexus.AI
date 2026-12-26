@@ -1,0 +1,124 @@
+{
+  "entities": {
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Conversa salva do usuário contendo título, modo predominante e resumo para listagem rápida no histórico.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID do usuário proprietário autenticado."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Título curto da conversa."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["chat", "smartsolve"],
+          "description": "Modo principal da conversa."
+        },
+        "hasImages": {
+          "type": "boolean",
+          "description": "Indica se a conversa possui análises do Nexus Vision."
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "maxLength": 180,
+          "description": "Prévia textual curta da última mensagem."
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "Quantidade total de mensagens registradas na conversa."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data de criação definida pelo servidor (request.time)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data da última atualização definida pelo servidor (request.time)."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "mode",
+        "hasImages",
+        "lastMessagePreview",
+        "messageCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Mensagem individual pertencente a uma conversa (sem armazenar imagens base64 brutas).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID do usuário proprietário autenticado."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"],
+          "description": "Autor da mensagem."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["chat", "smartsolve"],
+          "description": "Modo em que a mensagem foi enviada ou respondida."
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 12000,
+          "description": "Conteúdo textual ou markdown da mensagem."
+        },
+        "hasSmartSolve": {
+          "type": "boolean",
+          "description": "Indica se a mensagem carrega análise estruturada SmartSolve."
+        },
+        "smartSolve": {
+          "type": "object",
+          "description": "Estrutura opcional das 7 etapas do SmartSolve."
+        },
+        "attachmentMeta": {
+          "type": "object",
+          "description": "Metadados leves opcionais da imagem analisada no Nexus Vision."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data de criação definida pelo servidor (request.time)."
+        }
+      },
+      "required": [
+        "ownerId",
+        "role",
+        "mode",
+        "content",
+        "hasSmartSolve",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Coleção privada de conversas de cada usuário autenticado."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Subcoleção privada de mensagens dentro de uma conversa do usuário."
+    }
+  }
+}

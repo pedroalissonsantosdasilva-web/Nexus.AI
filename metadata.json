@@ -1,0 +1,6 @@
+{
+  "name": "NEXUS AI BETA 0.1",
+  "description": "Assistente pessoal de inteligência artificial com SmartSolve em 7 etapas, análise multimodal Nexus Vision e histórico sincronizado.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
